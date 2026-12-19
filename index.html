@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudWise Enterprise — Cloud Architecture & FinOps Console</title>
+  <link rel="icon" href="data:," />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0d1322;
+      --surface-2: #131c31;
+      --surface-3: #192540;
+      --line: rgba(148, 163, 184, 0.14);
+      --line-strong: rgba(96, 165, 250, 0.35);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --blue: #3b82f6;
+      --cyan: #22d3ee;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; }
+    body {
+      background-image:
+        radial-gradient(ellipse 900px 420px at 15% -10%, rgba(59, 130, 246, 0.16), transparent 60%),
+        radial-gradient(ellipse 700px 360px at 88% 0%, rgba(16, 185, 129, 0.10), transparent 55%);
+      min-height: 100vh;
+    }
+
+    /* Topbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      backdrop-filter: blur(14px);
+      background: rgba(7, 11, 20, 0.82);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner {
+      max-width: 1360px; margin: 0 auto; padding: 12px 22px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #fff;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
+    }
+    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .health-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--line); color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+    .dot.ok { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .dot.err { background: var(--rose); }
+
+    .btn {
+      border: 1px solid var(--line); background: var(--surface-2); color: var(--text);
+      padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: 0.15s ease; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { border-color: var(--line-strong); background: var(--surface-3); }
+    .btn.primary {
+      background: linear-gradient(135deg, #2563eb, #3b82f6); border-color: transparent; color: #fff;
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.28);
+    }
+    .btn.primary:hover { filter: brightness(1.07); }
+    .btn.sm { padding: 6px 10px; font-size: 11.5px; }
+
+    /* Shell */
+    .shell {
+      max-width: 1360px; margin: 0 auto; padding: 20px 22px 56px;
+      display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 18px; align-items: start;
+    }
+    @media (max-width: 1040px) { .shell { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius-lg); padding: 18px;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
+    }
+    .panel-head h2 { margin: 0; font-size: 13.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #cbd5e1; }
+
+    .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .preset-chip {
+      font-size: 11.5px; padding: 5px 9px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); cursor: pointer;
+    }
+    .preset-chip.active, .preset-chip:hover { color: #fff; border-color: var(--line-strong); background: rgba(59,130,246,0.16); }
+
+    .field { margin-bottom: 13px; }
+    .field-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+    .field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .field-val { font-size: 12px; font-weight: 700; color: var(--cyan); font-variant-numeric: tabular-nums; }
+    input[type="range"] { width: 100%; accent-color: var(--blue); cursor: pointer; margin: 2px 0; }
+    input[type="number"], input[type="text"], input[type="password"] {
+      width: 100%; padding: 8px 10px; border-radius: var(--radius-sm);
+      border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 13px;
+    }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .run-btn { width: 100%; padding: 11px 14px; font-size: 13.5px; justify-content: center; margin-top: 6px; }
+    .err-box {
+      margin-top: 10px; padding: 9px 11px; border-radius: var(--radius-sm);
+      background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.35);
+      color: #fda4af; font-size: 12px; display: none;
+    }
+
+    /* Main Workspace */
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+
+    .rec-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding: 18px 20px; border-radius: var(--radius-lg);
+      background: linear-gradient(120deg, rgba(37, 99, 235, 0.18), rgba(16, 185, 129, 0.10));
+      border: 1px solid rgba(96, 165, 250, 0.32);
+    }
+    .rec-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #93c5fd; font-weight: 700; }
+    .rec-title { margin: 4px 0 4px; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+    .rec-desc { margin: 0; font-size: 13px; color: #cbd5e1; max-width: 680px; line-height: 1.45; }
+    .tag-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tag {
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: rgba(15, 23, 42, 0.72); border: 1px solid var(--line); color: #e2e8f0;
+    }
+    .tag.green { border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 14px 16px;
+    }
+    .kpi-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi-val { font-size: 21px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+    .kpi.best { border-color: rgba(16, 185, 129, 0.45); box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.14); }
+
+    .charts-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; }
+    @media (max-width: 1180px) { .charts-grid { grid-template-columns: 1fr; } }
+    .chart-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px 18px; }
+    .chart-wrap { height: 290px; position: relative; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+    tr:last-child td { border-bottom: none; }
+    .sku { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #93c5fd; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--line-strong);
+      border-radius: var(--radius-lg); padding: 20px;
+    }
+    .modal h3 { margin: 0 0 6px; font-size: 16px; }
+    .modal p { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="logo">CW</div>
+        <div>
+          <div class="brand-title">CloudWise Enterprise</div>
+          <div class="brand-sub">ABES Cloud Rate Card • FinOps &amp; Auto-Scaling Telemetry</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="health-pill" id="healthPill">
+          <span class="dot" id="healthDot"></span>
+          <span id="healthText">Checking API...</span>
+        </div>
+        <button class="btn sm" onclick="openModal('authModal')" id="authBtn">Evaluator Login</button>
+        <button class="btn sm" onclick="openModal('apiModal')">API Endpoint</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Left Control Rail -->
+    <aside class="panel">
+      <div class="panel-head">
+        <h2>Workload Config</h2>
+        <span style="font-size:11px;color:var(--muted);">INR / 24h</span>
+      </div>
+
+      <div class="presets">
+        <button class="preset-chip active" onclick="applyPreset('balanced', this)">Balanced SaaS</button>
+        <button class="preset-chip" onclick="applyPreset('enterprise', this)">FinTech Strict</button>
+        <button class="preset-chip" onclick="applyPreset('spike', this)">Flash Sale Spike</button>
+      </div>
+
+      <div class="field">
+        <div class="field-top"><label>Ops Control Tolerance</label><span class="field-val" id="opsVal">3 / 5</span></div>
+        <input id="ops" type="range" min="1" max="5" value="3" oninput="syncLabels()" />
+      </div>
+
+      <div class="field">
+        <div class="field-top"><label>Compliance Strictness</label><span class="field-val" id="compVal">2 / 5</span></div>
+        <input id="compliance" type="range" min="1" max="5" value="2" oninput="syncLabels()" />
+      </div>
+
+      <div class="two-col">
+        <div class="field">
+          <div class="field-top"><label>Monthly Users</label></div>
+          <input id="users" type="number" min="1" value="400" />
+        </div>
+        <div class="field">
+          <div class="field-top"><label>Peak RPS</label></div>
+          <input id="rps" type="number" min="10" value="950" />
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="field">
+          <div class="field-top"><label>Storage (GB)</label></div>
+          <input id="storage" type="number" min="0" value="300" />
+        </div>
+        <div class="field">
+          <div class="field-top"><label>Egress (GB/mo)</label></div>
+          <input id="egress" type="number" min="0" value="600" />
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="field">
+          <div class="field-top"><label>Min Instances</label></div>
+          <input id="minInst" type="number" min="1" max="10" value="1" />
+        </div>
+        <div class="field">
+          <div class="field-top"><label>Max Instances</label></div>
+          <input id="maxInst" type="number" min="1" max="32" value="8" />
+        </div>
+      </div>
+
+      <button class="btn primary run-btn" onclick="runAdvisor()">Run Architecture Simulation</button>
+      <div class="err-box" id="errBox"></div>
+    </aside>
+
+    <!-- Right Telemetry Workspace -->
+    <section class="stack">
+      <div class="rec-banner">
+        <div>
+          <div class="rec-kicker">Recommended Target Architecture</div>
+          <h1 class="rec-title" id="recTitle">PaaS • Public Cloud</h1>
+          <p class="rec-desc" id="recDesc">Run a simulation to compute ABES Cloud SKU pricing, storage/egress overhead, and 24-hour instance scaling.</p>
+        </div>
+        <div class="tag-row">
+          <span class="tag green" id="savingsTag">Optimal FinOps Ready</span>
+          <span class="tag" id="sessionTag">Guest Mode</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi" id="kpi-iaas">
+          <div class="kpi-lbl">IaaS Monthly</div>
+          <div class="kpi-val" id="iaasVal">—</div>
+          <div class="kpi-sub">ABES-VM-S compute + I/O</div>
+        </div>
+        <div class="kpi best" id="kpi-paas">
+          <div class="kpi-lbl">PaaS Monthly</div>
+          <div class="kpi-val" id="paasVal">—</div>
+          <div class="kpi-sub">ABES-APP-P managed</div>
+        </div>
+        <div class="kpi" id="kpi-saas">
+          <div class="kpi-lbl">SaaS Monthly</div>
+          <div class="kpi-val" id="saasVal">—</div>
+          <div class="kpi-sub">Per-seat suite model</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Storage + Egress</div>
+          <div class="kpi-val" id="ioVal">—</div>
+          <div class="kpi-sub">Base infra overhead</div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="panel-head">
+            <h2>24-Hour Auto-Scaling Trajectory</h2>
+            <span style="font-size:11px;color:var(--muted);">Active Instances</span>
+          </div>
+          <div class="chart-wrap"><canvas id="scaleChart"></canvas></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="panel-head">
+            <h2>Monthly Cost Comparison</h2>
+            <span style="font-size:11px;color:var(--muted);">INR (₹)</span>
+          </div>
+          <div class="chart-wrap"><canvas id="costChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>ABES Cloud Rate Card &amp; SKU Breakdown</h2>
+          <span style="font-size:11px;color:var(--muted);">Simulated Evaluation Ledger</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>SKU</th>
+              <th>Peak Instances (24h)</th>
+              <th>Compute / Mo</th>
+              <th>Total Est. / Mo</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody">
+            <tr>
+              <td>IaaS</td>
+              <td class="sku">ABES-VM-S</td>
+              <td id="iaasPeak">—</td>
+              <td id="iaasComp">—</td>
+              <td id="iaasTot">—</td>
+            </tr>
+            <tr>
+              <td>PaaS</td>
+              <td class="sku">ABES-APP-P</td>
+              <td id="paasPeak">—</td>
+              <td id="paasComp">—</td>
+              <td id="paasTot">—</td>
+            </tr>
+            <tr>
+              <td>SaaS</td>
+              <td class="sku">ABES-SUITE-S</td>
+              <td>Managed</td>
+              <td>Seat-based</td>
+              <td id="saasTot">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Evaluator Login Modal -->
+  <div class="modal-backdrop" id="authModal" onclick="backdropClose(event, 'authModal')">
+    <div class="modal">
+      <h3>Evaluator Demo Authentication</h3>
+      <p>Sign in with the academic evaluation credentials to attach a session token.</p>
+      <div class="field"><label>Email</label><input id="email" type="text" value="evaluator@abescloud.demo" /></div>
+      <div class="field"><label>Password</label><input id="password" type="password" value="CloudWise#2026" /></div>
+      <div class="err-box" id="authErr"></div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('authModal')">Cancel</button>
+        <button class="btn primary" onclick="loginEval()">Authenticate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- API Endpoint Modal -->
+  <div class="modal-backdrop" id="apiModal" onclick="backdropClose(event, 'apiModal')">
+    <div class="modal">
+      <h3>Backend API Endpoint</h3>
+      <p>Switch between local Uvicorn and your deployed Render URL.</p>
+      <div class="field"><label>Base URL</label><input id="apiInput" type="text" value="http://127.0.0.1:8000" /></div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('apiModal')">Cancel</button>
+        <button class="btn primary" onclick="saveApiBase()">Save &amp; Check</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let API_BASE = localStorage.getItem("cloudwise_api") || "http://127.0.0.1:8000";
+    document.getElementById("apiInput").value = API_BASE;
+
+    let scaleChart, costChart;
+
+    function syncLabels() {
+      document.getElementById("opsVal").textContent = `${document.getElementById("ops").value} / 5`;
+      document.getElementById("compVal").textContent = `${document.getElementById("compliance").value} / 5`;
+    }
+
+    function applyPreset(type, el) {
+      document.querySelectorAll(".preset-chip").forEach(c => c.classList.remove("active"));
+      if (el) el.classList.add("active");
+
+      const presets = {
+        balanced:   { ops: 3, comp: 2, users: 400,  rps: 950,  storage: 300,  egress: 600,  min: 1, max: 8 },
+        enterprise: { ops: 5, comp: 5, users: 1500, rps: 1400, storage: 1200, egress: 2500, min: 2, max: 12 },
+        spike:      { ops: 3, comp: 3, users: 900,  rps: 2400, storage: 600,  egress: 1800, min: 2, max: 16 }
+      };
+      const p = presets[type];
+      document.getElementById("ops").value = p.ops;
+      document.getElementById("compliance").value = p.comp;
+      document.getElementById("users").value = p.users;
+      document.getElementById("rps").value = p.rps;
+      document.getElementById("storage").value = p.storage;
+      document.getElementById("egress").value = p.egress;
+      document.getElementById("minInst").value = p.min;
+      document.getElementById("maxInst").value = p.max;
+      syncLabels();
+      runAdvisor();
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+    function backdropClose(e, id) { if (e.target.id === id) closeModal(id); }
+
+    function saveApiBase() {
+      API_BASE = document.getElementById("apiInput").value.trim().replace(/\/+$/, "");
+      localStorage.setItem("cloudwise_api", API_BASE);
+      closeModal("apiModal");
+      checkHealth();
+    }
+
+    async function checkHealth() {
+      const dot = document.getElementById("healthDot");
+      const txt = document.getElementById("healthText");
+      try {
+        const res = await fetch(`${API_BASE}/health`);
+        if (!res.ok) throw new Error();
+        dot.className = "dot ok";
+        txt.textContent = "API Online";
+      } catch {
+        dot.className = "dot err";
+        txt.textContent = "API Offline";
+      }
+    }
+
+    async function loginEval() {
+      const err = document.getElementById("authErr");
+      err.style.display = "none";
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("email").value,
+            password: document.getElementById("password").value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Authentication failed");
+        document.getElementById("sessionTag").textContent = `Evaluator Verified`;
+        document.getElementById("sessionTag").className = "tag green";
+        document.getElementById("authBtn").textContent = "Evaluator Signed In";
+        closeModal("authModal");
+      } catch (e) {
+        err.textContent = e.message;
+        err.style.display = "block";
+      }
+    }
+
+    const fmtINR = n => `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+
+    async function runAdvisor() {
+      const errBox = document.getElementById("errBox");
+      errBox.style.display = "none";
+
+      const payload = {
+        ops_tolerance: Number(document.getElementById("ops").value),
+        compliance_strict: Number(document.getElementById("compliance").value),
+        monthly_users: Number(document.getElementById("users").value),
+        peak_rps: Number(document.getElementById("rps").value),
+        storage_gb: Number(document.getElementById("storage").value),
+        egress_gb_month: Number(document.getElementById("egress").value),
+        min_instances: Number(document.getElementById("minInst").value),
+        max_instances: Number(document.getElementById("maxInst").value)
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/api/evaluate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`API returned HTTP ${res.status}`);
+        const data = await res.json();
+
+        const sm = data.recommended_service_model;
+        const dm = data.recommended_deployment_model;
+
+        document.getElementById("recTitle").textContent = `${sm} • ${dm}`;
+        document.getElementById("recDesc").textContent = data.justification;
+
+        const b = data.breakdown;
+        const s = b.simulations;
+
+        document.getElementById("iaasVal").textContent = fmtINR(s.IaaS.total_monthly);
+        document.getElementById("paasVal").textContent = fmtINR(s.PaaS.total_monthly);
+        document.getElementById("saasVal").textContent = fmtINR(b.saas_monthly);
+        document.getElementById("ioVal").textContent = fmtINR(b.storage_monthly + b.egress_monthly);
+
+        const costs = [
+          { name: "IaaS", val: s.IaaS.total_monthly },
+          { name: "PaaS", val: s.PaaS.total_monthly },
+          { name: "SaaS", val: b.saas_monthly }
+        ].sort((a, b) => a.val - b.val);
+        document.getElementById("savingsTag").textContent = `Lowest Cost: ${costs[0].name} (${fmtINR(costs[0].val)})`;
+
+        ["iaas", "paas", "saas"].forEach(k => document.getElementById(`kpi-${k}`).classList.remove("best"));
+        document.getElementById(`kpi-${sm.toLowerCase()}`).classList.add("best");
+
+        const iaasPeak = Math.max(...s.IaaS.hourly.map(x => x.instances));
+        const paasPeak = Math.max(...s.PaaS.hourly.map(x => x.instances));
+        document.getElementById("iaasPeak").textContent = `${iaasPeak} vCPU nodes`;
+        document.getElementById("paasPeak").textContent = `${paasPeak} app nodes`;
+        document.getElementById("iaasComp").textContent = fmtINR(s.IaaS.compute_monthly);
+        document.getElementById("paasComp").textContent = fmtINR(s.PaaS.compute_monthly);
+        document.getElementById("iaasTot").textContent = fmtINR(s.IaaS.total_monthly);
+        document.getElementById("paasTot").textContent = fmtINR(s.PaaS.total_monthly);
+        document.getElementById("saasTot").textContent = fmtINR(b.saas_monthly);
+
+        renderCharts(s, b.saas_monthly);
+      } catch (e) {
+        errBox.textContent = `Simulation failed: ${e.message}`;
+        errBox.style.display = "block";
+      }
+    }
+
+    function renderCharts(sims, saasTotal) {
+      const labels = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, "0")}:00`);
+      const iaasData = sims.IaaS.hourly.map(x => x.instances);
+      const paasData = sims.PaaS.hourly.map(x => x.instances);
+
+      if (scaleChart) scaleChart.destroy();
+      scaleChart = new Chart(document.getElementById("scaleChart"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "IaaS (ABES-VM-S)",
+              data: iaasData,
+              borderColor: "#38bdf8",
+              backgroundColor: "rgba(56, 189, 248, 0.14)",
+              fill: true,
+              borderWidth: 2,
+              pointRadius: 1.5,
+              tension: 0.32
+            },
+            {
+              label: "PaaS (ABES-APP-P)",
+              data: paasData,
+              borderColor: "#10b981",
+              backgroundColor: "rgba(16, 185, 129, 0.12)",
+              fill: true,
+              borderWidth: 2,
+              pointRadius: 1.5,
+              tension: 0.32
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
+          scales: {
+            x: { ticks: { color: "#64748b", maxTicksLimit: 8 }, grid: { color: "rgba(148,163,184,0.08)" } },
+            y: { beginAtZero: true, ticks: { color: "#64748b", stepSize: 1 }, grid: { color: "rgba(148,163,184,0.08)" } }
+          }
+        }
+      });
+
+      if (costChart) costChart.destroy();
+      costChart = new Chart(document.getElementById("costChart"), {
+        type: "bar",
+        data: {
+          labels: ["IaaS", "PaaS", "SaaS"],
+          datasets: [{
+            label: "Monthly Est. (₹)",
+            data: [sims.IaaS.total_monthly, sims.PaaS.total_monthly, saasTotal],
+            backgroundColor: ["rgba(56,189,248,0.75)", "rgba(16,185,129,0.75)", "rgba(129,140,248,0.75)"],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
+            y: { ticks: { color: "#64748b" }, grid: { color: "rgba(148,163,184,0.08)" } }
+          }
+        }
+      });
+    }
+
+    syncLabels();
+    checkHealth();
+    runAdvisor();
+  </script>
+</body>
+</html>
