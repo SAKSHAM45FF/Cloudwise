@@ -1,4 +1,4 @@
-﻿import math
+import math
 import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,12 +7,13 @@ from pydantic import BaseModel
 app = FastAPI(title="CloudWise API", version="1.0.0")
 
 raw_origins = os.getenv("CORS_ORIGINS", "*")
-origins = ["*"] if raw_origins.strip() == "*" else [x.strip() for x in raw_origins.split(",") if x.strip()]
+is_wildcard = raw_origins.strip() == "*"
+origins = ["*"] if is_wildcard else [x.strip() for x in raw_origins.split(",") if x.strip()]
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_credentials=True,
+    allow_credentials=not is_wildcard,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -60,6 +61,9 @@ def health():
         "status": "ok",
         "service": "cloudwise-api",
         "rate_card": RATE_CARD["provider"],
+        "roll_no": os.getenv("ROLL_NO", "YOUR_ROLL_NO"),
+        "problem": "CloudWise",
+        "commit": os.getenv("GIT_COMMIT", os.getenv("RENDER_GIT_COMMIT", "YOUR_COMMIT_SHA")),
     }
 
 
